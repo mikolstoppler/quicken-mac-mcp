@@ -1,4 +1,4 @@
-// Builds quicken-mcp-<version>.mcpb, the one-click Claude Desktop extension.
+// Builds quicken-mac-mcp-<version>.mcpb, the one-click Claude Desktop extension.
 // Stages a clean copy (compiled code, production dependencies only, manifest with the
 // package.json version) in build/mcpb, validates the manifest, then packs it.
 // Run: npm run build:mcpb
@@ -29,7 +29,7 @@ run("npm", ["ci", "--omit=dev", "--ignore-scripts", "--no-audit", "--no-fund"], 
 rmSync(join(stage, "package-lock.json"));
 
 run(mcpb, ["validate", join(stage, "manifest.json")]);
-const out = join(root, `quicken-mcp-${pkg.version}.mcpb`);
+const out = join(root, `quicken-mac-mcp-${pkg.version}.mcpb`);
 rmSync(out, { force: true });
 run(mcpb, ["pack", stage, out]);
 console.log(`\nBuilt ${out}`);

@@ -40,9 +40,9 @@ export function loadConfig(argv: string[]): Config {
   const raw = fromArg ?? env("QUICKEN_FILE") ?? "";
   return {
     file: raw.trim() ? expand(raw.trim()) : null,
-    readOnly: argv.includes("--read-only") || flag("QUICKEN_MCP_READ_ONLY", false),
-    allowQuit: flag("QUICKEN_MCP_ALLOW_QUIT", true),
-    checkUpdates: flag("QUICKEN_MCP_CHECK_UPDATES", true),
+    readOnly: argv.includes("--read-only") || flag("QUICKEN_MAC_MCP_READ_ONLY", false),
+    allowQuit: flag("QUICKEN_MAC_MCP_ALLOW_QUIT", true),
+    checkUpdates: flag("QUICKEN_MAC_MCP_CHECK_UPDATES", true),
   };
 }
 
@@ -53,7 +53,7 @@ export async function findQuickenFiles(): Promise<string[]> {
     return stdout
       .split("\n")
       .map((s) => s.trim())
-      .filter((p) => p.endsWith(".quicken") && !p.includes("/.Trash/") && !p.includes("/quicken-mcp/backups/"))
+      .filter((p) => p.endsWith(".quicken") && !p.includes("/.Trash/") && !/\/quicken(-mac)?-mcp\/backups\//.test(p))
       .filter((p) => existsSync(`${p}/data`));
   } catch {
     return [];

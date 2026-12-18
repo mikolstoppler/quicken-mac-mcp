@@ -17,7 +17,7 @@ const closed = async (): Promise<OpenState> => ({ running: [], holder: null, fil
 before(() => {
   const f = makeFixture();
   bundle = f.bundle;
-  process.env.QUICKEN_MCP_DATA_DIR = f.dataDir;
+  process.env.QUICKEN_MAC_MCP_DATA_DIR = f.dataDir;
 });
 
 function ctx() {

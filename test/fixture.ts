@@ -9,7 +9,7 @@ import { dateToCoreData } from "../src/db/coredata.js";
  * as Quicken 9.3.1 / model 7, but only the columns this tool uses). No real data.
  */
 export function makeFixture(): { bundle: string; dataDir: string } {
-  const root = mkdtempSync(join(tmpdir(), "quicken-mcp-test-"));
+  const root = mkdtempSync(join(tmpdir(), "quicken-mac-mcp-test-"));
   const bundle = join(root, "Fixture.quicken");
   mkdirSync(join(bundle, "locks"), { recursive: true });
   const db = new DatabaseSync(join(bundle, "data"));

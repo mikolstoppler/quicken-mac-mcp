@@ -1,21 +1,21 @@
 {
   "$schema": "https://raw.githubusercontent.com/anthropics/mcpb/main/dist/mcpb-manifest-v0.3.schema.json",
   "manifest_version": "0.3",
-  "name": "quicken-mcp",
+  "name": "quicken-mac-mcp",
   "display_name": "Quicken for Mac (unofficial)",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Ask Claude about your Quicken for Mac data, get reports, recategorize transactions and add memos, with Quicken Cloud sync left on.",
   "long_description": "Unofficial. Not affiliated with or supported by Quicken Inc.\n\nReads your .quicken file directly: search transactions, spending by category, cash flow by month, top payees, and read-only SQL for anything else.\n\nEdits (recategorize, bulk recategorize, memos) always show a preview first and are saved only when you approve. Quicken must be closed while an edit is saved; Claude offers to quit it the normal way and reopens it afterwards. The file is backed up before every change, every change is logged and can be undone, and Quicken's version counters and timestamps are updated so Quicken Cloud sync picks the edit up.\n\nTransfers, investment transactions and new categories stay in Quicken. Password-protected files aren't supported yet.",
   "author": {
-    "name": "quicken-mcp contributors",
-    "url": "https://github.com/mikolstoppler/quicken-mcp"
+    "name": "Michael Stoppler",
+    "url": "https://github.com/mikolstoppler/quicken-mac-mcp"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/mikolstoppler/quicken-mcp.git"
+    "url": "https://github.com/mikolstoppler/quicken-mac-mcp.git"
   },
-  "homepage": "https://github.com/mikolstoppler/quicken-mcp#readme",
-  "support": "https://github.com/mikolstoppler/quicken-mcp/issues",
+  "homepage": "https://github.com/mikolstoppler/quicken-mac-mcp#readme",
+  "support": "https://github.com/mikolstoppler/quicken-mac-mcp/issues",
   "icon": "icon.png",
   "license": "MIT",
   "keywords": ["quicken", "finance", "budget", "transactions", "reports"],
@@ -27,9 +27,9 @@
       "args": ["${__dirname}/dist/index.js", "serve"],
       "env": {
         "QUICKEN_FILE": "${user_config.quicken_file}",
-        "QUICKEN_MCP_READ_ONLY": "${user_config.read_only}",
-        "QUICKEN_MCP_ALLOW_QUIT": "${user_config.allow_quit}",
-        "QUICKEN_MCP_CHECK_UPDATES": "${user_config.check_updates}"
+        "QUICKEN_MAC_MCP_READ_ONLY": "${user_config.read_only}",
+        "QUICKEN_MAC_MCP_ALLOW_QUIT": "${user_config.allow_quit}",
+        "QUICKEN_MAC_MCP_CHECK_UPDATES": "${user_config.check_updates}"
       }
     }
   },

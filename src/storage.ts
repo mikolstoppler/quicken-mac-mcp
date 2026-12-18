@@ -1,10 +1,20 @@
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 
 /** Where backups and the change log live. Overridable for tests. */
 export function dataDir(): string {
-  const dir = process.env.QUICKEN_MCP_DATA_DIR ?? join(homedir(), "Library", "Application Support", "quicken-mcp");
+  const support = join(homedir(), "Library", "Application Support");
+  const dir = process.env.QUICKEN_MAC_MCP_DATA_DIR ?? join(support, "quicken-mac-mcp");
+  // The project was called quicken-mcp before 0.2.0: carry its backups and undo log over once.
+  const legacy = join(support, "quicken-mcp");
+  if (!process.env.QUICKEN_MAC_MCP_DATA_DIR && !existsSync(dir) && existsSync(legacy)) {
+    try {
+      renameSync(legacy, dir);
+    } catch {
+      // Leave the old folder in place; a fresh one is created below.
+    }
+  }
   mkdirSync(dir, { recursive: true });
   return dir;
 }

@@ -1,23 +1,36 @@
 {
-  "name": "quicken-mcp",
-  "version": "0.1.0",
-  "description": "MCP server that lets Claude read and edit a Quicken for Mac data file: search, reports, recategorize, memos. Works with Quicken Cloud sync left on.",
+  "name": "quicken-mac-mcp",
+  "version": "0.2.0",
+  "description": "MCP server that lets Claude read and safely edit a Quicken for Mac data file: reports, search, recategorize and memos, with Quicken Cloud sync left on.",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "claude",
+    "quicken",
+    "quicken-for-mac",
+    "macos",
+    "personal-finance",
+    "sqlite",
+    "core-data"
+  ],
+  "author": "Michael Stoppler",
   "type": "module",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/mikolstoppler/quicken-mcp.git"
+    "url": "git+https://github.com/mikolstoppler/quicken-mac-mcp.git"
   },
-  "homepage": "https://github.com/mikolstoppler/quicken-mcp#readme",
+  "homepage": "https://github.com/mikolstoppler/quicken-mac-mcp#readme",
   "bugs": {
-    "url": "https://github.com/mikolstoppler/quicken-mcp/issues"
+    "url": "https://github.com/mikolstoppler/quicken-mac-mcp/issues"
   },
   "bin": {
-    "quicken-mcp": "dist/index.js"
+    "quicken-mac-mcp": "dist/index.js"
   },
   "files": [
     "dist",
-    "README.md"
+    "README.md",
+    "LICENSE"
   ],
   "engines": {
     "node": ">=22.13"

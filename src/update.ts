@@ -43,7 +43,7 @@ export async function checkForUpdate(opts: { force?: boolean } = {}): Promise<Up
 
   try {
     const res = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
-      headers: { Accept: "application/vnd.github+json", "User-Agent": "quicken-mcp" },
+      headers: { Accept: "application/vnd.github+json", "User-Agent": "quicken-mac-mcp" },
       signal: AbortSignal.timeout(4000),
     });
     if (!res.ok) return none;

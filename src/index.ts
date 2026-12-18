@@ -9,26 +9,26 @@ import { openState } from "./quicken/process.js";
 import { checkForUpdate } from "./update.js";
 import { createServer } from "./server.js";
 
-const HELP = `quicken-mcp ${packageVersion()}
+const HELP = `quicken-mac-mcp ${packageVersion()}
 Lets Claude read and edit a Quicken for Mac file over MCP.
 
 Usage:
-  quicken-mcp [serve] [--file <path.quicken>] [--read-only]   Run the MCP server (stdio)
-  quicken-mcp doctor  [--file <path.quicken>]                Check setup and print what was found
-  quicken-mcp find                                           List .quicken files on this Mac
-  quicken-mcp --version
+  quicken-mac-mcp [serve] [--file <path.quicken>] [--read-only]   Run the MCP server (stdio)
+  quicken-mac-mcp doctor  [--file <path.quicken>]                Check setup and print what was found
+  quicken-mac-mcp find                                           List .quicken files on this Mac
+  quicken-mac-mcp --version
 
 Settings (environment variables):
   QUICKEN_FILE               Path to the .quicken file (found automatically if there is only one)
-  QUICKEN_MCP_READ_ONLY      true = hide editing tools
-  QUICKEN_MCP_ALLOW_QUIT     false = never offer to quit Quicken (default true)
-  QUICKEN_MCP_CHECK_UPDATES  false = don't check GitHub for new versions (default true)
+  QUICKEN_MAC_MCP_READ_ONLY      true = hide editing tools
+  QUICKEN_MAC_MCP_ALLOW_QUIT     false = never offer to quit Quicken (default true)
+  QUICKEN_MAC_MCP_CHECK_UPDATES  false = don't check GitHub for new versions (default true)
 `;
 
 async function doctor(argv: string[]) {
   const cfg = loadConfig(argv);
   const line = (ok: boolean, msg: string) => console.log(`${ok ? "✓" : "✗"} ${msg}`);
-  line(true, `quicken-mcp ${packageVersion()} on Node ${process.versions.node}`);
+  line(true, `quicken-mac-mcp ${packageVersion()} on Node ${process.versions.node}`);
   let file: string;
   try {
     file = await resolveQuickenFile(cfg);
@@ -79,7 +79,7 @@ async function main() {
   // stdout carries the MCP protocol; anything else must go to stderr.
   const server = createServer(loadConfig(argv));
   await server.connect(new StdioServerTransport());
-  console.error(`quicken-mcp ${packageVersion()} running`);
+  console.error(`quicken-mac-mcp ${packageVersion()} running`);
 }
 
 main().catch((e) => {
