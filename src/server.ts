@@ -16,7 +16,7 @@ import {
   type TagIndex,
   type TransactionFilter,
 } from "./db/read.js";
-import { applyPlan, planMemo, planRecategorize, planUndo, QuickenOpenError, type Plan } from "./db/write.js";
+import { applyPlan, planMemo, planRecategorize, planTags, planUndo, QuickenOpenError, type Plan } from "./db/write.js";
 import { openState } from "./quicken/process.js";
 import { readChanges } from "./storage.js";
 import { checkForUpdate } from "./update.js";
@@ -460,6 +460,33 @@ export function createServer(cfg: Config): McpServer {
   );
 
   server.registerTool(
+    "set_tags",
+    {
+      title: "Add or remove tags",
+      description:
+        "Add and/or remove existing tags on transactions. Tags you don't name are kept. Returns a preview unless confirm is true. Transfers, investment transactions and new tags must be handled in Quicken.",
+      inputSchema: {
+        transaction_ids: z.array(z.number().int()).min(1).max(500),
+        add: z.array(z.string()).optional().describe("Tag names from list_tags"),
+        remove: z.array(z.string()).optional().describe("Tag names from list_tags"),
+        split_id: z.number().int().optional().describe("For a split transaction: which line to change"),
+        ...writeShape,
+      },
+      annotations: edit,
+    },
+    async (a) => {
+      try {
+        const plan = await withDb((c) =>
+          planTags(c.db, c.schema, c.tags, { transactionIds: a.transaction_ids, add: a.add, remove: a.remove, splitId: a.split_id }),
+        );
+        return await previewOrApply(plan, a);
+      } catch (e) {
+        return fail(e);
+      }
+    },
+  );
+
+  server.registerTool(
     "list_changes",
     {
       title: "List changes made",
@@ -503,8 +530,8 @@ export function createServer(cfg: Config): McpServer {
           : [...log].reverse().find((r) => !r.undoOf && !undone.has(r.id));
         if (!rec) return fail(a.change_id ? `No change ${a.change_id}.` : "No changes to undo.");
         if (undone.has(rec.id)) return fail(`Change ${rec.id} was already undone.`);
-        await withDb(() => undefined); // make sure the file resolves before applying
-        return await previewOrApply(planUndo(rec), a, rec.id);
+        const plan = await withDb((c) => planUndo(rec, c.tags)); // also makes sure the file resolves before applying
+        return await previewOrApply(plan, a, rec.id);
       } catch (e) {
         return fail(e);
       }
