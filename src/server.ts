@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { DatabaseSync } from "node:sqlite";
@@ -77,12 +78,21 @@ const writeShape = {
   confirm: z
     .boolean()
     .optional()
-    .describe("false or omitted: return a preview only. true: apply the change. Always preview and show the user first."),
+    .describe("false or omitted: return a preview only. true, with preview_id: apply the change. Always preview and show the user first."),
+  preview_id: z.string().optional().describe("With confirm: the preview_id of the preview the user approved."),
   quit_quicken: z
     .boolean()
     .optional()
     .describe("If Quicken has the file open, quit it normally (it saves first), apply, then reopen it. Ask the user before setting this."),
 };
+
+/**
+ * Identifies what a preview shows. A confirmed call makes the plan again from the file as it is by
+ * then, so another id means that the user approved something else.
+ */
+function previewId(plan: Plan): string {
+  return createHash("sha256").update(JSON.stringify(plan)).digest("hex").slice(0, 12);
+}
 
 export function createServer(cfg: Config): McpServer {
   const server = new McpServer(
@@ -92,7 +102,7 @@ export function createServer(cfg: Config): McpServer {
         "Reads and edits a Quicken for Mac data file.",
         "Amounts are signed: spending/withdrawals are negative, income/deposits positive. Dates are YYYY-MM-DD.",
         "For totals use the report tools (spending_by_category, cash_flow_by_month, top_payees) instead of adding up search results.",
-        "Edits: call the edit tool without confirm to get a preview, show it to the user, and only call again with confirm: true after they approve.",
+        "Edits: call the edit tool without confirm to get a preview, show it to the user, and only call again with confirm: true and its preview_id after they approve.",
         "Edits need Quicken to be closed. If a tool says Quicken has the file open, ask the user whether to quit it (quit_quicken: true) or to quit it themselves.",
         "Edits sync to Quicken Cloud normally the next time Quicken opens.",
       ].join("\n"),
@@ -342,17 +352,24 @@ export function createServer(cfg: Config): McpServer {
 
   const edit = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const;
 
-  async function previewOrApply(plan: Plan, a: { confirm?: boolean; quit_quicken?: boolean }, undoOf?: string) {
+  async function previewOrApply(plan: Plan, a: { confirm?: boolean; preview_id?: string; quit_quicken?: boolean }, undoOf?: string) {
     if (!plan.changes.length) {
       return ok({ status: "nothing to change", skipped: plan.skipped });
     }
-    if (!a.confirm) {
+    const id = previewId(plan);
+    if (!a.confirm || a.preview_id !== id) {
       return ok({
         status: "preview",
+        ...(a.confirm && {
+          notSaved: a.preview_id
+            ? "The file or the arguments changed since that preview. This is a new one."
+            : "To save, pass the preview_id of the preview the user approved.",
+        }),
+        preview_id: id,
         summary: plan.summary,
         changes: plan.preview,
         skipped: plan.skipped,
-        next: "Show this to the user. If they approve, call again with the same arguments and confirm: true.",
+        next: "Show this to the user. If they approve, call again with the same arguments, confirm: true and this preview_id.",
       });
     }
     if (a.quit_quicken && !cfg.allowQuit) {
@@ -416,7 +433,7 @@ export function createServer(cfg: Config): McpServer {
     },
     async (a) => {
       try {
-        const { new_category, confirm, quit_quicken, ...filter } = a;
+        const { new_category, confirm, preview_id, quit_quicken, ...filter } = a;
         const plan = await withDb((c) => {
           const found = searchTransactions(c.db, c.schema, c.tags, { ...toFilter(filter), limit: 500 });
           if (found.total > 500) {
@@ -427,7 +444,7 @@ export function createServer(cfg: Config): McpServer {
             category: new_category,
           });
         });
-        return await previewOrApply(plan, { confirm, quit_quicken });
+        return await previewOrApply(plan, { confirm, preview_id, quit_quicken });
       } catch (e) {
         return fail(e);
       }
