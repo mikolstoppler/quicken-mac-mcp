@@ -43,6 +43,8 @@ Details that matter:
   dates at noon UTC, so they map to the same day in every time zone.
 - Entity numbers (`Z_ENT`) can differ between model versions, so they are looked up by name
   from `Z_PRIMARYKEY`, never hard-coded.
+- A row deleted in Quicken can stay in its table for a while, with `ZDELETIONCOUNT` above 0
+  (seen on 9.4.0). Transactions, categories and tags marked like that are left out.
 - `locks/<uuid>.plist` records the process that has the file open (pid, user, host). Locks
   are left behind after Quicken quits, so a lock only counts if its pid is still alive.
 

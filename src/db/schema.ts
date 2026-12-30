@@ -14,6 +14,8 @@ export interface Schema {
   };
   /** Join table linking split lines to user tags, if this model has one. */
   userTagJoin: { table: string; entryColumn: string; tagColumn: string } | null;
+  /** Tables whose rows have a ZDELETIONCOUNT, of those read with a check for it. */
+  marksDeleted: Set<string>;
   /** True when every column the write recipe touches exists. */
   writeSupported: boolean;
   writeProblems: string[];
@@ -82,6 +84,8 @@ export function loadSchema(db: DatabaseSync): Schema {
     for (const c of cols) if (!have.has(c)) writeProblems.push(`${table}.${c}`);
   }
 
+  const marksDeleted = new Set(["ZTRANSACTION", "ZTAG"].filter((t) => columns(db, t).has("ZDELETIONCOUNT")));
+
   let modelVersion: number | null = null;
   try {
     modelVersion = all<{ Z_VERSION: number }>(db, `SELECT Z_VERSION FROM Z_METADATA LIMIT 1`)[0]?.Z_VERSION ?? null;
@@ -92,6 +96,7 @@ export function loadSchema(db: DatabaseSync): Schema {
   return {
     ent,
     userTagJoin,
+    marksDeleted,
     writeSupported: writeProblems.length === 0,
     writeProblems: writeProblems.map((p) => `missing column ${p}`),
     modelVersion,
