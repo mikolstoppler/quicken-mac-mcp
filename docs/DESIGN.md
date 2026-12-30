@@ -1,15 +1,16 @@
 # Design notes
 
 How quicken-mac-mcp reads and edits a Quicken for Mac data file safely, and the experiments
-behind each decision. Findings were made against Quicken for Mac 9.3.1 (Core Data model 7).
+behind each decision. Findings were made against Quicken for Mac 9.3.1 (Core Data model 7),
+and those about tags and splits against 9.4.0.
 
 ## The problem
 
 Quicken for Mac has no public API for reading or editing data. Its web and mobile apps talk
 to Quicken Cloud through an undocumented service, and the desktop app keeps everything in a
 local file. The goal was a tool that lets an AI assistant answer questions about that data
-and make small, reviewable edits (categories, memos), **without** turning off Quicken Cloud
-sync and without any risk of corrupting the user's financial records.
+and make small, reviewable edits (categories, memos, tags, splits), **without** turning
+off Quicken Cloud sync and without any risk of corrupting the user's financial records.
 
 ## Constraints
 
@@ -33,6 +34,7 @@ written by Core Data (journal mode `delete`, no WAL, no triggers).
 | `ZTRANSACTION` | One row per transaction: memo (`ZNOTE`), dates, account, payee, amount, cloud id (`ZSYNCID`), version (`Z_OPT`) |
 | `ZCASHFLOWTRANSACTIONENTRY` | Split lines (`ZPARENT` → transaction): category (`ZCATEGORYTAG`), amount, split memo, transfer link |
 | `ZTAG` | Categories (hierarchy via `ZPARENTCATEGORY`) and user tags |
+| `Z_16USERTAGS` | Which tags are on which split line: one row per line and tag (the numbers in its name and columns are entity numbers) |
 | `ZACCOUNT`, `ZUSERPAYEE` | Accounts and payees |
 | `ZCLOUDSYNCDATA` | One row per synced resource type, with a local timestamp and a server watermark |
 | `Z_PRIMARYKEY` | Core Data's entity table: maps entity names to `Z_ENT` numbers |
@@ -43,6 +45,8 @@ Details that matter:
   dates at noon UTC, so they map to the same day in every time zone.
 - Entity numbers (`Z_ENT`) can differ between model versions, so they are looked up by name
   from `Z_PRIMARYKEY`, never hard-coded.
+- A deleted row can stay in its table for a while, with `ZDELETIONCOUNT` above 0. A deleted tag
+  can still be found by name, so tag edits check for it.
 - `locks/<uuid>.plist` records the process that has the file open (pid, user, host). Locks
   are left behind after Quicken quits, so a lock only counts if its pid is still alive.
 
@@ -77,8 +81,55 @@ So sync is last-write-wins on `ZMODIFICATIONTIMESTAMP`. The write recipe that fo
 3. Set `ZMODIFICATIONTIMESTAMP` to now on those rows, and `ZUSERMODIFIEDTIMESTAMP` on the transaction.
 
 Skipping step 3 is exactly the control case: the edit looks fine until the next sync
-quietly undoes it. This recipe lives in [`src/db/write.ts`](../src/db/write.ts) and is
-covered by tests.
+quietly undoes it.
+
+### Tags
+
+Adding and removing a tag by hand in Quicken 9.4.0, and comparing the database before and after,
+showed three things:
+
+- The tag is a row in the link table, inserted or deleted. It has no version or timestamp of its own.
+- The split line and its transaction count as changed, so steps 2 and 3 apply to both.
+- `Z_OPT` also goes up on the tag's own `ZTAG` row.
+
+Writing the same thing with Quicken closed gave, on 9.4.0:
+
+| Edit | After reopening Quicken and syncing |
+|---|---|
+| Add a tag | Kept |
+| Remove a tag | Kept (the same steps, written by a separate script) |
+| Undo either one after it has synced | Not tested |
+
+### Splits
+
+Every transaction has at least one split line, so splitting one means shrinking that line and
+adding others. Doing it by hand in Quicken 9.4.0 gave the recipe for a new line:
+
+- Its key is the next one from `Z_PRIMARYKEY.Z_MAX`, which moves up with it. If that counter is
+  behind the table, nothing is saved.
+- It gets the next `ZQUICKENID` and `ZSEQUENCENUMBER`, its own `ZGUID`, `Z_OPT` 1, and now as both
+  its creation and modification time.
+- `ZPARENT` is the transaction, and `Z79_PARENT` is that transaction's entity number (79 is the
+  entity number of `Transaction`, so the column name is looked up too).
+
+When Quicken deletes a split line, the row stays: `ZDELETIONCOUNT` becomes 1, and its parent,
+category and tags are cleared. Undoing a split does the same, and never removes a row.
+
+| Edit | After reopening Quicken and syncing (9.4.0) |
+|---|---|
+| Split a transaction | Kept |
+| Undo a split after it has synced | Not tested |
+
+When you split by hand, Quicken also updates its QuickFill rules. This tool leaves those alone.
+
+The lines have to add up to the transaction to the cent. That's checked for the preview, and again
+inside the write transaction, so a file that changed in between is left as it was. Undo refuses if
+an added line was edited since.
+
+`edit_transactions` puts different edits to many transactions, splits included, into one plan, so
+they share one backup, one database transaction and one undo.
+
+All of this lives in [`src/db/write.ts`](../src/db/write.ts) and is covered by tests.
 
 ## Safety model for writes
 
@@ -105,9 +156,11 @@ Each edit tool goes through the same pipeline:
 A schema check gates the whole write path: if any column the recipe relies on is missing
 (an unknown model version), editing tools refuse to run while reading still works.
 
+Tag edits and splits need a few more columns and the link table, which get the same check.
+
 Edits the tool deliberately does not make: transfers (two linked transactions), investment
-transactions (they don't sync the same way) and creating categories. Each would need its
-own sync experiment first.
+transactions (they don't sync the same way), creating categories or tags, and changing the
+amounts of a transaction that is already split. Each would need its own sync experiment first.
 
 ## Read path and reports
 
@@ -141,6 +194,6 @@ version is out, since extensions installed from a file don't update themselves.
 ## Roadmap
 
 - Release workflow that attaches the `.mcpb`, CI on every push, npm publish.
-- Tag editing, split editing and payee renames, each after its own sync test.
+- Payee renames and changing existing splits, each after its own sync test.
 - Password-protected files.
 - A Claude Code plugin bundling the server with report and cleanup commands.

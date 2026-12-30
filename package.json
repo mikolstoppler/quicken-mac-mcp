@@ -1,7 +1,7 @@
 {
   "name": "quicken-mac-mcp",
   "version": "0.2.0",
-  "description": "MCP server that lets Claude read and safely edit a Quicken for Mac data file: reports, search, recategorize and memos, with Quicken Cloud sync left on.",
+  "description": "MCP server that lets Claude read and safely edit a Quicken for Mac data file: reports, search, recategorize, split, tags and memos, with Quicken Cloud sync left on.",
   "keywords": [
     "mcp",
     "model-context-protocol",
