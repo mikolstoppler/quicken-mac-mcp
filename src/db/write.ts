@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
-import { all, nowCoreData, openDatabase, resolveDataFile } from "./coredata.js";
+import { all, get, nowCoreData, openDatabase, resolveDataFile } from "./coredata.js";
 import { getTransaction, matchCategories, type Category, type TagIndex } from "./read.js";
 import type { Schema } from "./schema.js";
 import { appendChange, backupDataFile, type ChangeRecord, type FieldChange } from "../storage.js";
@@ -80,6 +80,11 @@ export function planRecategorize(
     }
     if (split.categoryKind === "transfer" || split.categoryKind === "investment") {
       plan.skipped.push({ transactionId: id, reason: `it's a ${split.categoryKind} (${split.category}); change it in Quicken` });
+      continue;
+    }
+    // ZTRANSFER links a line to its other half in another account, sometimes with an ordinary category.
+    if (get<{ link: string | null }>(db, `SELECT ZTRANSFER AS link FROM ZCASHFLOWTRANSACTIONENTRY WHERE Z_PK = ?`, split.id)?.link) {
+      plan.skipped.push({ transactionId: id, reason: "it's linked to a transfer in another account; change it in Quicken" });
       continue;
     }
     if (split.categoryId === target.id) {
