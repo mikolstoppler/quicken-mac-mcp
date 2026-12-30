@@ -6,7 +6,7 @@
 
 An [MCP](https://modelcontextprotocol.io) server that lets Claude read and edit your
 **Quicken for Mac** data: ask questions about your spending, get reports, recategorize
-transactions and add memos, with **Quicken Cloud sync left on**.
+transactions, tag them and add memos, with **Quicken Cloud sync left on**.
 
 > Unofficial. Not affiliated with or supported by Quicken Inc. It edits Quicken's database
 > directly, so it backs up the file before every change and keeps a log you can undo from.
@@ -40,6 +40,7 @@ The full write-up, with the experiments behind each decision, is in
 | "Put all Starbucks transactions under Coffee Shops" | `bulk_recategorize` |
 | "Recategorize these three as Home Improvement" | `recategorize_transactions` |
 | "Add the memo 'reimbursable' to that one" | `set_memo` |
+| "Tag those two 'Vacation'" | `set_tags` |
 | "Undo that" | `undo_change` |
 
 Also: `quicken_status`, `list_accounts`, `list_categories`, `list_tags`, `get_transaction`,
@@ -54,10 +55,11 @@ Also: `quicken_status`, `list_accounts`, `list_categories`, `list_tags`, `get_tr
 3. The database is **backed up** to `~/Library/Application Support/quicken-mac-mcp/backups/`.
 4. The edit updates Quicken's version counters and timestamps exactly as Quicken does, so
    **Quicken Cloud sync picks it up** the next time Quicken opens. Edits show up in the
-   Quicken web and mobile apps. (Tested on Quicken 9.3.1.)
+   Quicken web and mobile apps. (Tested on Quicken 9.3.1. Tags were tested
+   through a sync on 9.4.0, but not checked in those apps.)
 
 Edits Quicken-only features can't be made here: transfers, investment transactions, and
-creating new categories stay in Quicken.
+creating new categories or tags stay in Quicken.
 
 ## Install
 

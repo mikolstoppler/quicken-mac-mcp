@@ -17,6 +17,8 @@ export interface Schema {
   /** True when every column the write recipe touches exists. */
   writeSupported: boolean;
   writeProblems: string[];
+  /** What stops tag edits: writeProblems plus anything they need on top. Empty when they're supported. */
+  tagProblems: string[];
   modelVersion: number | null;
 }
 
@@ -27,10 +29,23 @@ const WRITE_COLUMNS: Record<string, string[]> = {
   ZTAG: ["Z_PK", "Z_ENT", "ZNAME", "ZPARENTCATEGORY", "ZTYPE"],
 };
 
+/** What tag edits rely on besides that (verified against Quicken 9.4.0). */
+const TAG_COLUMNS: Record<string, string[]> = {
+  ZCASHFLOWTRANSACTIONENTRY: ["ZTRANSFER"],
+  ZTAG: ["Z_OPT", "ZDELETIONCOUNT"],
+};
+
 const READ_TABLES = ["ZTRANSACTION", "ZCASHFLOWTRANSACTIONENTRY", "ZTAG", "ZACCOUNT", "ZUSERPAYEE", "Z_PRIMARYKEY"];
 
 function columns(db: DatabaseSync, table: string): Set<string> {
   return new Set(all<{ name: string }>(db, `SELECT name FROM pragma_table_info(?)`, table).map((r) => r.name));
+}
+
+function missingColumns(db: DatabaseSync, wanted: Record<string, string[]>): string[] {
+  return Object.entries(wanted).flatMap(([table, cols]) => {
+    const have = columns(db, table);
+    return cols.filter((c) => !have.has(c)).map((c) => `missing column ${table}.${c}`);
+  });
 }
 
 export function loadSchema(db: DatabaseSync): Schema {
@@ -76,11 +91,12 @@ export function loadSchema(db: DatabaseSync): Schema {
     }
   }
 
-  const writeProblems: string[] = [];
-  for (const [table, cols] of Object.entries(WRITE_COLUMNS)) {
-    const have = columns(db, table);
-    for (const c of cols) if (!have.has(c)) writeProblems.push(`${table}.${c}`);
-  }
+  const writeProblems = missingColumns(db, WRITE_COLUMNS);
+  const tagProblems = [
+    ...writeProblems,
+    ...missingColumns(db, TAG_COLUMNS),
+    ...(userTagJoin ? [] : ["no table linking split lines to tags"]),
+  ];
 
   let modelVersion: number | null = null;
   try {
@@ -93,7 +109,8 @@ export function loadSchema(db: DatabaseSync): Schema {
     ent,
     userTagJoin,
     writeSupported: writeProblems.length === 0,
-    writeProblems: writeProblems.map((p) => `missing column ${p}`),
+    writeProblems,
+    tagProblems,
     modelVersion,
   };
 }
