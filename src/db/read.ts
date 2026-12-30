@@ -2,6 +2,14 @@ import type { DatabaseSync } from "node:sqlite";
 import { all, coreDataToDate, coreDataToIso, dateEndToCoreData, dateToCoreData, get, roundCents } from "./coredata.js";
 import type { Schema } from "./schema.js";
 
+/**
+ * Condition that leaves out rows deleted in Quicken: they stay in the table for a while, with a
+ * ZDELETIONCOUNT above 0. Split lines need no check, because a deleted one loses its ZPARENT.
+ */
+function live(schema: Schema, table: "ZTRANSACTION" | "ZTAG", alias: string): string {
+  return schema.marksDeleted.has(table) ? `coalesce(${alias}.ZDELETIONCOUNT, 0) = 0` : "1";
+}
+
 // ---------------------------------------------------------------------------
 // Categories and tags
 // ---------------------------------------------------------------------------
@@ -36,7 +44,7 @@ export function loadTags(db: DatabaseSync, schema: Schema): TagIndex {
     ZTYPE: number | null;
     ZPARENTCATEGORY: number | null;
     ZHIDDEN: number | null;
-  }>(db, `SELECT Z_PK, Z_ENT, ZNAME, ZINTERNALNAME, ZTYPE, ZPARENTCATEGORY, ZHIDDEN FROM ZTAG`);
+  }>(db, `SELECT Z_PK, Z_ENT, ZNAME, ZINTERNALNAME, ZTYPE, ZPARENTCATEGORY, ZHIDDEN FROM ZTAG g WHERE ${live(schema, "ZTAG", "g")}`);
 
   const byId = new Map(rows.map((r) => [r.Z_PK, r]));
   const categories = new Map<number, Category>();
@@ -130,7 +138,7 @@ export function listAccounts(db: DatabaseSync, schema: Schema, opts: { includeCl
   }>(
     db,
     `SELECT a.Z_PK, a.ZNAME, a.ZTYPENAME, a.ZACTIVE, a.ZCLOSED, a.ZSYNCWITHCLOUD,
-            (SELECT sum(t.ZAMOUNT) FROM ZTRANSACTION t WHERE t.ZACCOUNT = a.Z_PK AND t.Z_ENT = ?) AS balance
+            (SELECT sum(t.ZAMOUNT) FROM ZTRANSACTION t WHERE t.ZACCOUNT = a.Z_PK AND t.Z_ENT = ? AND ${live(schema, "ZTRANSACTION", "t")}) AS balance
        FROM ZACCOUNT a
       ORDER BY a.ZTYPENAME, a.ZNAME`,
     schema.ent.cashFlowTransaction,
@@ -205,7 +213,7 @@ function like(s: string) {
 }
 
 function buildWhere(schema: Schema, tags: TagIndex, f: TransactionFilter) {
-  const where: string[] = [`t.Z_ENT = ?`];
+  const where: string[] = [`t.Z_ENT = ?`, live(schema, "ZTRANSACTION", "t")];
   const params: unknown[] = [schema.ent.cashFlowTransaction];
 
   if (f.ids?.length) {
@@ -397,7 +405,7 @@ function splitFacts(
   tags: TagIndex,
   range: { from?: string; to?: string; account?: string },
 ): SplitFact[] {
-  const where = [`t.Z_ENT = ?`];
+  const where = [`t.Z_ENT = ?`, live(schema, "ZTRANSACTION", "t")];
   const params: unknown[] = [schema.ent.cashFlowTransaction];
   if (range.from) {
     where.push(`t.ZENTEREDDATE >= ?`);
@@ -549,12 +557,13 @@ export function fileInfo(db: DatabaseSync, schema: Schema) {
         WHERE ZNAME IN ('QCSDataSetName','lastSuccessfulCloudSyncTimestamp','QCSDataSetId')`,
     ).map((r) => [r.ZNAME, r]),
   );
+  const register = `FROM ZTRANSACTION t WHERE t.Z_ENT = ? AND ${live(schema, "ZTRANSACTION", "t")}`;
   const counts = get<{ txns: number; accounts: number; first: number | null; last: number | null }>(
     db,
-    `SELECT (SELECT count(*) FROM ZTRANSACTION WHERE Z_ENT = ?) AS txns,
+    `SELECT (SELECT count(*) ${register}) AS txns,
             (SELECT count(*) FROM ZACCOUNT) AS accounts,
-            (SELECT min(ZENTEREDDATE) FROM ZTRANSACTION WHERE Z_ENT = ?) AS first,
-            (SELECT max(ZENTEREDDATE) FROM ZTRANSACTION WHERE Z_ENT = ?) AS last`,
+            (SELECT min(t.ZENTEREDDATE) ${register}) AS first,
+            (SELECT max(t.ZENTEREDDATE) ${register}) AS last`,
     schema.ent.cashFlowTransaction,
     schema.ent.cashFlowTransaction,
     schema.ent.cashFlowTransaction,
