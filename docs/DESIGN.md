@@ -86,6 +86,9 @@ Each edit tool goes through the same pipeline:
 
 1. **Preview.** The tool computes the exact field changes (row, column, before, after) and
    returns them without touching the file. Nothing is saved until the user confirms.
+   The preview has an id, made from everything it shows. The confirming call has to name it, and
+   makes the plan again from the file as it is by then. If that gives another id, nothing is
+   saved and the new preview is returned.
 2. **Quicken must be closed.** Quicken holds the data in memory and would overwrite outside
    changes. The server checks both the process list and the lock file's pid, including a
    Quicken running under another macOS account. If it's open, the assistant can offer to
@@ -94,7 +97,7 @@ Each edit tool goes through the same pipeline:
    unfinished write). The last 30 backups per file are kept.
 4. **Compare-and-swap in one transaction.** All updates run in a single `BEGIN IMMEDIATE`
    transaction, and each `UPDATE` only matches if the row still holds the previewed value.
-   If anything changed since the preview, the whole edit rolls back.
+   If a row changed after the plan was made, the whole edit rolls back.
 5. **Verify.** `PRAGMA quick_check` runs after the commit; a failure points at the backup.
 6. **Log.** Every change (with before/after values) is appended to a change log, which
    powers `list_changes` and `undo_change`. Undo is itself an edit, so it goes through the

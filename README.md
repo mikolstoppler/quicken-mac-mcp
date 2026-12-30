@@ -48,6 +48,7 @@ Also: `quicken_status`, `list_accounts`, `list_categories`, `list_tags`, `get_tr
 ## How edits work
 
 1. Every edit tool returns a **preview** first. Nothing is saved until you approve it.
+   If the data changed in the meantime, you get a new preview instead.
 2. Quicken must be **closed** while an edit is saved (it keeps the data in memory and would
    overwrite the change). If it's open, Claude asks whether to quit it for you. It's quit
    the normal way, never force-killed, and reopened afterwards.
