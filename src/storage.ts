@@ -53,14 +53,26 @@ export function backupDataFile(bundle: string, dataFile: string): string {
 export interface FieldChange {
   /** USERTAGS stands for the table linking split lines to tags, whose real name depends on the data model. */
   table: "ZTRANSACTION" | "ZCASHFLOWTRANSACTIONENTRY" | "USERTAGS";
-  /** The changed row's key. For USERTAGS, the split line's. */
+  /** The changed row's key. For USERTAGS, the split line's. For a line that isn't saved yet, 0. */
   pk: number;
-  /** TAG (only with USERTAGS): null -> id puts that tag on the line, id -> null takes it off. */
-  column: "ZNOTE" | "ZCATEGORYTAG" | "TAG";
+  /**
+   * TAG (only with USERTAGS): null -> id puts that tag on the line, id -> null takes it off.
+   * LINE: null -> a NewLine as JSON adds a split line, the reverse deletes it.
+   */
+  column: "ZNOTE" | "ZCATEGORYTAG" | "ZAMOUNT" | "TAG" | "LINE";
   before: string | number | null;
   after: string | number | null;
   /** The transaction this row belongs to (its own pk for ZTRANSACTION rows). */
   transactionId: number;
+}
+
+/** A split line this tool adds. */
+export interface NewLine {
+  amount: number;
+  categoryId: number;
+  note: string | null;
+  tagIds: number[];
+  sequence: number;
 }
 
 export interface ChangeRecord {

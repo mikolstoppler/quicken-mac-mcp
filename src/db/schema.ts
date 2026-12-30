@@ -11,6 +11,8 @@ export interface Schema {
     smartCashFlowTransaction: number | null; // scheduled/reminder transactions
     categoryTag: number;
     userTag: number | null;
+    transaction: number | null; // abstract parent of the transaction entities; its number is part of a column name
+    cashFlowTransactionEntry: number | null; // split lines
   };
   /** Join table linking split lines to user tags, if this model has one. */
   userTagJoin: { table: string; entryColumn: string; tagColumn: string } | null;
@@ -19,6 +21,8 @@ export interface Schema {
   writeProblems: string[];
   /** What stops tag edits: writeProblems plus anything they need on top. Empty when they're supported. */
   tagProblems: string[];
+  /** What stops a transaction from being split: tagProblems plus anything new lines need on top. */
+  splitProblems: string[];
   modelVersion: number | null;
 }
 
@@ -33,6 +37,22 @@ const WRITE_COLUMNS: Record<string, string[]> = {
 const TAG_COLUMNS: Record<string, string[]> = {
   ZCASHFLOWTRANSACTIONENTRY: ["ZTRANSFER"],
   ZTAG: ["Z_OPT", "ZDELETIONCOUNT"],
+};
+
+/** What Quicken 9.4.0 fills in on a new split line besides that, and where it keeps the last key it used. */
+const SPLIT_COLUMNS: Record<string, string[]> = {
+  ZCASHFLOWTRANSACTIONENTRY: [
+    "Z_ENT",
+    "ZDELETIONCOUNT",
+    "ZMISCFLAGS",
+    "ZQUICKENID",
+    "ZSEQUENCENUMBER",
+    "ZCREATIONTIMESTAMP",
+    "ZAMOUNT",
+    "ZGUID",
+    "ZNOTE",
+  ],
+  Z_PRIMARYKEY: ["Z_MAX"],
 };
 
 const READ_TABLES = ["ZTRANSACTION", "ZCASHFLOWTRANSACTIONENTRY", "ZTAG", "ZACCOUNT", "ZUSERPAYEE", "Z_PRIMARYKEY"];
@@ -76,6 +96,8 @@ export function loadSchema(db: DatabaseSync): Schema {
     smartCashFlowTransaction: entities.get("SmartCashFlowTransaction") ?? null,
     categoryTag: need("CategoryTag"),
     userTag: entities.get("UserTag") ?? null,
+    transaction: entities.get("Transaction") ?? null,
+    cashFlowTransactionEntry: entities.get("CashFlowTransactionEntry") ?? null,
   };
 
   // Many-to-many join table is named Z_<entryEnt>USERTAGS by Core Data.
@@ -97,6 +119,11 @@ export function loadSchema(db: DatabaseSync): Schema {
     ...missingColumns(db, TAG_COLUMNS),
     ...(userTagJoin ? [] : ["no table linking split lines to tags"]),
   ];
+  const splitProblems = [
+    ...tagProblems,
+    ...missingColumns(db, SPLIT_COLUMNS),
+    ...missingColumns(db, { ZCASHFLOWTRANSACTIONENTRY: [`Z${ent.transaction}_PARENT`] }),
+  ];
 
   let modelVersion: number | null = null;
   try {
@@ -111,6 +138,7 @@ export function loadSchema(db: DatabaseSync): Schema {
     writeSupported: writeProblems.length === 0,
     writeProblems,
     tagProblems,
+    splitProblems,
     modelVersion,
   };
 }

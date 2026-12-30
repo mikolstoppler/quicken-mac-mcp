@@ -16,7 +16,7 @@ import {
   type TagIndex,
   type TransactionFilter,
 } from "./db/read.js";
-import { applyPlan, planMemo, planRecategorize, planTags, planUndo, QuickenOpenError, type Plan } from "./db/write.js";
+import { applyPlan, planEdits, planMemo, planRecategorize, planTags, planUndo, QuickenOpenError, type Plan } from "./db/write.js";
 import { openState } from "./quicken/process.js";
 import { readChanges } from "./storage.js";
 import { checkForUpdate } from "./update.js";
@@ -479,6 +479,63 @@ export function createServer(cfg: Config): McpServer {
         const plan = await withDb((c) =>
           planTags(c.db, c.schema, c.tags, { transactionIds: a.transaction_ids, add: a.add, remove: a.remove, splitId: a.split_id }),
         );
+        return await previewOrApply(plan, a);
+      } catch (e) {
+        return fail(e);
+      }
+    },
+  );
+
+  server.registerTool(
+    "edit_transactions",
+    {
+      title: "Edit several transactions at once",
+      description:
+        "Give many transactions each their own category, memo and/or tags, or split them, in a single save with a single undo. Prefer this to several separate edits. Returns a preview unless confirm is true. Transfers, investment transactions and the amounts of an existing split must be handled in Quicken.",
+      inputSchema: {
+        edits: z
+          .array(
+            z.object({
+              transaction_id: z.number().int(),
+              category: z.string().optional().describe("Exact path from list_categories"),
+              memo: z.string().optional().describe("New memo text. Empty string clears it."),
+              add_tags: z.array(z.string()).optional().describe("Tag names from list_tags"),
+              remove_tags: z.array(z.string()).optional().describe("Tag names from list_tags"),
+              split_id: z.number().int().optional().describe("For a split transaction: which line the category and tags go on"),
+              split: z
+                .array(
+                  z.object({
+                    amount: z.number().describe("Signed like the transaction: spending is negative"),
+                    category: z.string().describe("Exact path from list_categories"),
+                    memo: z.string().optional(),
+                    tags: z.array(z.string()).optional().describe("Tag names from list_tags"),
+                  }),
+                )
+                .min(2)
+                .optional()
+                .describe(
+                  "Split an unsplit transaction into these lines, which must add up to its amount. Put categories and tags on the lines instead of using category and add_tags. The first line keeps the memo and tags the transaction's line already has.",
+                ),
+            }),
+          )
+          .min(1)
+          .max(500),
+        ...writeShape,
+      },
+      annotations: edit,
+    },
+    async (a) => {
+      try {
+        const edits = a.edits.map((e) => ({
+          transactionId: e.transaction_id,
+          category: e.category,
+          memo: e.memo,
+          addTags: e.add_tags,
+          removeTags: e.remove_tags,
+          splitId: e.split_id,
+          split: e.split,
+        }));
+        const plan = await withDb((c) => planEdits(c.db, c.schema, c.tags, edits));
         return await previewOrApply(plan, a);
       } catch (e) {
         return fail(e);
